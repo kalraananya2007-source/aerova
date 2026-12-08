@@ -14,7 +14,7 @@ import java.util.Scanner;
 public class FlightMenu {
 
     private final Scanner scanner = new Scanner(System.in);
-private final GateMenu gateMenu = new GateMenu(scanner);
+    private final GateMenu gateMenu = new GateMenu(scanner);
     // Existing flight managers
     private final FlightManager flightManager = new FlightManager();
     private final AircraftManager aircraftManager = new AircraftManager();
@@ -36,142 +36,447 @@ private final GateMenu gateMenu = new GateMenu(scanner);
     private final TurnaroundManager turnaroundManager =
             new TurnaroundManager(serviceManager);
 
+
     public void showMenu() {
 
-        int choice;
+        int choice = -1;
 
         do {
-            System.out.println("\n========== AEROVA FLIGHT MENU ==========");
-
-            System.out.println("1. View All Flights");
-            System.out.println("2. Search Flight by ID");
-            System.out.println("3. Search Flight by Number");
-            System.out.println("4. Search Flights by Airline");
-            System.out.println("5. Add New Flight");
-            System.out.println("6. Update Flight Status");
-            System.out.println("7. Update Flight Details");
-            System.out.println("8. Cancel Flight");
-            System.out.println("9. Delete Flight");
-            System.out.println("10. Filter Flights by Status");
-            System.out.println("11. Sort Flights by Scheduled Time");
-            System.out.println("12. View Scheduled Arrivals");
-            System.out.println("13. View Scheduled Departures");
-            System.out.println("14. Reschedule Flight");
-            System.out.println("15. Record Flight Delay");
-            System.out.println("16. View Delayed Flights");
-            System.out.println("17. View Flights by Priority");
-            System.out.println("18. View Flight Analytics");
-
-            System.out.println("\n========== CSV & AIRCRAFT MANAGEMENT ==========");
-            System.out.println("19. Import Flights from CSV");
-            System.out.println("20. Export Flights to CSV");
-            System.out.println("21. Register New Aircraft");
-            System.out.println("22. View All Aircraft");
-            System.out.println("23. Search Aircraft by ID");
-            System.out.println("24. Update Aircraft Details");
-
-            System.out.println("\n========== AIRCRAFT MOVEMENT ==========");
-            System.out.println("25. Plan Aircraft Movement");
-            System.out.println("26. Start Aircraft Movement");
-            System.out.println("27. Move Aircraft to Next Node");
-            System.out.println("28. Stop Aircraft Movement");
-            System.out.println("29. View Movement Status");
-            System.out.println("30. Run Aircraft Simulation");
-
-            System.out.println("\n========== GROUND SERVICES & CREW MANAGEMENT ==========");
-            System.out.println("31. Register Ground Crew");
-            System.out.println("32. View All Ground Crew");
-            System.out.println("33. View Available Crew");
-            System.out.println("34. Create Ground Service");
-            System.out.println("35. View All Ground Services");
-            System.out.println("36. Search Service by ID");
-            System.out.println("37. Assign Crew to Service");
-            System.out.println("38. Start / Complete Service");
-            System.out.println("39. Check Aircraft Turnaround Readiness");
-            System.out.println("\n========== GATE MANAGEMENT ==========");
-System.out.println("40. Open Gate Management");
-
+            System.out.println("\n========== AEROVA MAIN MENU ==========");
+            System.out.println("1. Flight & Aircraft Operations");
+            System.out.println("2. Aircraft Movement");
+            System.out.println("3. Ground Services & Crew");
+            System.out.println("4. Gate Management");
             System.out.println("\n0. Exit");
 
-            System.out.print("Enter your choice: ");
+            System.out.print("\nEnter your choice: ");
 
             try {
-                choice = Integer.parseInt(scanner.nextLine());
+                choice = readMenuChoice();
 
                 switch (choice) {
-
-                    // Flight management
-                    case 1 -> viewFlights();
-                    case 2 -> searchFlightById();
-                    case 3 -> searchFlightByNumber();
-                    case 4 -> searchFlightsByAirline();
-                    case 5 -> addFlight();
-                    case 6 -> updateFlightStatus();
-                    case 7 -> updateFlightDetails();
-                    case 8 -> cancelFlight();
-                    case 9 -> deleteFlight();
-                    case 10 -> filterFlightsByStatus();
-                    case 11 -> sortFlightsByTime();
-                    case 12 -> viewScheduledArrivals();
-                    case 13 -> viewScheduledDepartures();
-                    case 14 -> rescheduleFlight();
-                    case 15 -> recordFlightDelay();
-                    case 16 -> viewDelayedFlights();
-                    case 17 -> viewFlightsByPriority();
-                    case 18 -> viewAnalytics();
-
-                    // CSV and aircraft management
-                    case 19 -> importFlightsFromCsv();
-                    case 20 -> exportFlightsToCsv();
-                    case 21 -> registerAircraft();
-                    case 22 -> viewAllAircraft();
-                    case 23 -> searchAircraftById();
-                    case 24 -> updateAircraftDetails();
-
-                    // Aircraft movement
-                    case 25 -> planAircraftMovement();
-                    case 26 -> startAircraftMovement();
-                    case 27 -> moveAircraftToNextNode();
-                    case 28 -> stopAircraftMovement();
-                    case 29 -> viewMovementStatus();
-                    case 30 -> runAircraftSimulation();
-
-                    // Ground services and crew management
-                    case 31 -> registerGroundCrew();
-                    case 32 -> viewAllGroundCrew();
-                    case 33 -> viewAvailableCrew();
-                    case 34 -> createGroundService();
-                    case 35 -> viewAllGroundServices();
-                    case 36 -> searchServiceById();
-                    case 37 -> assignCrewToService();
-                    case 38 -> manageServiceStatus();
-                    case 39 -> checkTurnaroundReadiness();
-                    case 40 -> gateMenu.showMenu();
-                    case 0 ->
-                            System.out.println("Exiting Aerova Application...");
-
-                    default ->
-                            System.out.println("Invalid choice!");
+                    case 1 -> showFlightAircraftOperationsMenu();
+                    case 2 -> showAircraftMovementMenu();
+                    case 3 -> showGroundServicesCrewMenu();
+                    case 4 -> gateMenu.showMenu();
+                    case 0 -> System.out.println(
+                            "Exiting Aerova Application..."
+                    );
+                    case -1 -> {
+                        // Invalid input already handled.
+                    }
+                    default -> System.out.println("Invalid choice!");
                 }
 
-            } catch (NumberFormatException e) {
-
-                System.out.println("Please enter a valid number.");
-                choice = -1;
-
             } catch (SQLException | IOException e) {
-
                 System.out.println("Database/File Error: " + e.getMessage());
-                choice = -1;
 
             } catch (RuntimeException e) {
-
                 System.out.println("Error: " + e.getMessage());
-                choice = -1;
             }
 
         } while (choice != 0);
     }
+
+
+    // Read menu choice safely
+    private int readMenuChoice() {
+
+        try {
+            int choice = Integer.parseInt(scanner.nextLine());
+
+            System.out.println();
+
+            return choice;
+        } catch (NumberFormatException e) {
+            System.out.println("Please enter a valid number.");
+            return -1;
+        }
+    }
+
+
+// =========================================
+// FLIGHT & AIRCRAFT OPERATIONS MENU
+// =========================================
+
+    private void showFlightAircraftOperationsMenu()
+            throws SQLException, IOException {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n====== FLIGHT & AIRCRAFT OPERATIONS ======");
+            System.out.println("1. Flight Management");
+            System.out.println("2. Flight Search & Filtering");
+            System.out.println("3. Flight Scheduling & Delays");
+            System.out.println("4. Flight Priority & Analytics");
+            System.out.println("5. Aircraft Management");
+            System.out.println("6. CSV Management");
+            System.out.println("\n0. Back to Main Menu");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> showFlightManagementMenu();
+                case 2 -> showFlightSearchMenu();
+                case 3 -> showFlightSchedulingMenu();
+                case 4 -> showFlightPriorityAnalyticsMenu();
+                case 5 -> showAircraftManagementMenu();
+                case 6 -> showCsvManagementMenu();
+                case 0 -> System.out.println("Returning to Main Menu...");
+                case -1 -> {
+                    // Invalid input already handled.
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
+// =========================================
+// FLIGHT MANAGEMENT SUBMENU
+// =========================================
+
+    private void showFlightManagementMenu() throws SQLException {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n========== FLIGHT MANAGEMENT ==========");
+            System.out.println("1. View All Flights");
+            System.out.println("2. Add New Flight");
+            System.out.println("3. Update Flight Details");
+            System.out.println("4. Update Flight Status");
+            System.out.println("5. Cancel Flight");
+            System.out.println("6. Delete Flight");
+            System.out.println("\n0. Back");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> viewFlights();
+                case 2 -> addFlight();
+                case 3 -> updateFlightDetails();
+                case 4 -> updateFlightStatus();
+                case 5 -> cancelFlight();
+                case 6 -> deleteFlight();
+                case 0 -> System.out.println("Returning...");
+                case -1 -> {
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
+// =========================================
+// FLIGHT SEARCH & FILTERING SUBMENU
+// =========================================
+
+    private void showFlightSearchMenu() throws SQLException {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n====== FLIGHT SEARCH & FILTERING ======");
+            System.out.println("1. Search Flight by ID");
+            System.out.println("2. Search Flight by Number");
+            System.out.println("3. Search Flights by Airline");
+            System.out.println("4. Filter Flights by Status");
+            System.out.println("\n0. Back");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> searchFlightById();
+                case 2 -> searchFlightByNumber();
+                case 3 -> searchFlightsByAirline();
+                case 4 -> filterFlightsByStatus();
+                case 0 -> System.out.println("Returning...");
+                case -1 -> {
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
+// =========================================
+// FLIGHT SCHEDULING & DELAYS SUBMENU
+// =========================================
+
+    private void showFlightSchedulingMenu() throws SQLException {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n====== FLIGHT SCHEDULING & DELAYS ======");
+            System.out.println("1. View Scheduled Arrivals");
+            System.out.println("2. View Scheduled Departures");
+            System.out.println("3. Reschedule Flight");
+            System.out.println("4. Record Flight Delay");
+            System.out.println("5. View Delayed Flights");
+            System.out.println("6. Sort Flights by Scheduled Time");
+            System.out.println("\n0. Back");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> viewScheduledArrivals();
+                case 2 -> viewScheduledDepartures();
+                case 3 -> rescheduleFlight();
+                case 4 -> recordFlightDelay();
+                case 5 -> viewDelayedFlights();
+                case 6 -> sortFlightsByTime();
+                case 0 -> System.out.println("Returning...");
+                case -1 -> {
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
+// =========================================
+// PRIORITY & ANALYTICS SUBMENU
+// =========================================
+
+    private void showFlightPriorityAnalyticsMenu() throws SQLException {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n====== FLIGHT PRIORITY & ANALYTICS ======");
+            System.out.println("1. View Flights by Priority");
+            System.out.println("2. View Flight Analytics");
+            System.out.println("\n0. Back");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> viewFlightsByPriority();
+                case 2 -> viewAnalytics();
+                case 0 -> System.out.println("Returning...");
+                case -1 -> {
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
+// =========================================
+// AIRCRAFT MANAGEMENT SUBMENU
+// =========================================
+
+    private void showAircraftManagementMenu() throws SQLException {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n========== AIRCRAFT MANAGEMENT ==========");
+            System.out.println("1. Register New Aircraft");
+            System.out.println("2. View All Aircraft");
+            System.out.println("3. Search Aircraft by ID");
+            System.out.println("4. Update Aircraft Details");
+            System.out.println("\n0. Back");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> registerAircraft();
+                case 2 -> viewAllAircraft();
+                case 3 -> searchAircraftById();
+                case 4 -> updateAircraftDetails();
+                case 0 -> System.out.println("Returning...");
+                case -1 -> {
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
+// =========================================
+// CSV MANAGEMENT SUBMENU
+// =========================================
+
+    private void showCsvManagementMenu() throws SQLException, IOException {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n========== CSV MANAGEMENT ==========");
+            System.out.println("1. Import Flights from CSV");
+            System.out.println("2. Export Flights to CSV");
+            System.out.println("\n0. Back");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> importFlightsFromCsv();
+                case 2 -> exportFlightsToCsv();
+                case 0 -> System.out.println("Returning...");
+                case -1 -> {
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
+// =========================================
+// AIRCRAFT MOVEMENT MENU
+// =========================================
+
+    private void showAircraftMovementMenu() throws SQLException {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n========== AIRCRAFT MOVEMENT ==========");
+            System.out.println("1. Plan Aircraft Movement");
+            System.out.println("2. Start Aircraft Movement");
+            System.out.println("3. Move Aircraft to Next Node");
+            System.out.println("4. Stop Aircraft Movement");
+            System.out.println("5. View Movement Status");
+            System.out.println("6. Run Aircraft Simulation");
+            System.out.println("\n0. Back to Main Menu");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> planAircraftMovement();
+                case 2 -> startAircraftMovement();
+                case 3 -> moveAircraftToNextNode();
+                case 4 -> stopAircraftMovement();
+                case 5 -> viewMovementStatus();
+                case 6 -> runAircraftSimulation();
+                case 0 -> System.out.println("Returning to Main Menu...");
+                case -1 -> {
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
+// =========================================
+// GROUND SERVICES & CREW MENU
+// =========================================
+
+    private void showGroundServicesCrewMenu() throws SQLException {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n====== GROUND SERVICES & CREW ======");
+            System.out.println("1. Ground Crew Management");
+            System.out.println("2. Ground Service Management");
+            System.out.println("3. Check Aircraft Turnaround Readiness");
+            System.out.println("\n0. Back to Main Menu");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> showGroundCrewMenu();
+                case 2 -> showGroundServiceMenu();
+                case 3 -> checkTurnaroundReadiness();
+                case 0 -> System.out.println("Returning to Main Menu...");
+                case -1 -> {
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
+// =========================================
+// GROUND CREW MANAGEMENT SUBMENU
+// =========================================
+
+    private void showGroundCrewMenu() {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n========== GROUND CREW MANAGEMENT ==========");
+            System.out.println("1. Register Ground Crew");
+            System.out.println("2. View All Ground Crew");
+            System.out.println("3. View Available Crew");
+            System.out.println("\n0. Back");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> registerGroundCrew();
+                case 2 -> viewAllGroundCrew();
+                case 3 -> viewAvailableCrew();
+                case 0 -> System.out.println("Returning...");
+                case -1 -> {
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
+// =========================================
+// GROUND SERVICE MANAGEMENT SUBMENU
+// =========================================
+
+    private void showGroundServiceMenu() throws SQLException {
+
+        int choice = -1;
+
+        do {
+            System.out.println("\n========== GROUND SERVICE MANAGEMENT ==========");
+            System.out.println("1. Create Ground Service");
+            System.out.println("2. View All Ground Services");
+            System.out.println("3. Search Service by ID");
+            System.out.println("4. Assign Crew to Service");
+            System.out.println("5. Start / Complete Service");
+            System.out.println("\n0. Back");
+
+            System.out.print("\nEnter your choice: ");
+            choice = readMenuChoice();
+
+            switch (choice) {
+                case 1 -> createGroundService();
+                case 2 -> viewAllGroundServices();
+                case 3 -> searchServiceById();
+                case 4 -> assignCrewToService();
+                case 5 -> manageServiceStatus();
+                case 0 -> System.out.println("Returning...");
+                case -1 -> {
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+
+        } while (choice != 0);
+    }
+
+
 
     // =========================================
     // FLIGHT MANAGEMENT
