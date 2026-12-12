@@ -7,10 +7,11 @@ import java.util.Scanner;
 
 import com.aerova.dao.FlightRepository;
 import com.aerova.model.Flight;
+import com.aerova.util.ConsoleInput;
 
 public class GateMenu {
 
-    private final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner = ConsoleInput.SCANNER;
     private final GateManager gateManager = new GateManager();
     private final GateRepository gateRepository = new GateRepository();
     private final FlightRepository flightRepository = new FlightRepository();
