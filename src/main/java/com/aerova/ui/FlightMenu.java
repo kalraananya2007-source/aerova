@@ -3,6 +3,7 @@ package com.aerova.ui;
 
 import com.aerova.model.*;
 import com.aerova.service.*;
+import com.aerova.util.ConsoleInput;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -13,7 +14,7 @@ import java.util.Scanner;
 
 public class FlightMenu {
 
-    private final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner = ConsoleInput.SCANNER;
 
     private final FlightManager flightManager = new FlightManager();
     private final AircraftManager aircraftManager = new AircraftManager();
