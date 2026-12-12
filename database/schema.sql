@@ -53,6 +53,13 @@ CREATE TABLE IF NOT EXISTS gates (
     gate_status ENUM('AVAILABLE', 'OCCUPIED', 'MAINTENANCE') NOT NULL DEFAULT 'AVAILABLE'
 );
 
+CREATE TABLE IF NOT EXISTS ground_crew (
+    crew_id VARCHAR(20) PRIMARY KEY,
+    crew_name VARCHAR(100) NOT NULL,
+    crew_role ENUM('BAGGAGE', 'CLEANING', 'REFUELING', 'MAINTENANCE') NOT NULL,
+    crew_status ENUM('AVAILABLE', 'ASSIGNED') NOT NULL DEFAULT 'AVAILABLE'
+);
+
 CREATE TABLE IF NOT EXISTS ground_services (
     service_id VARCHAR(10) PRIMARY KEY,
     flight_id INT NOT NULL,
@@ -67,7 +74,7 @@ CREATE TABLE IF NOT EXISTS ground_services (
         'IN_PROGRESS',
         'COMPLETED'
     ) NOT NULL DEFAULT 'PENDING',
-    assigned_crew_id INT NULL,
+    assigned_crew_id VARCHAR(20) NULL,
 
     CONSTRAINT fk_ground_service_flight
         FOREIGN KEY (flight_id)
@@ -111,4 +118,14 @@ CREATE TABLE IF NOT EXISTS operation_alerts (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     is_resolved BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT fk_alert_flight FOREIGN KEY (flight_id) REFERENCES flights(flight_id)
+);
+
+ 
+-- Admin credentials are stored as salted PBKDF2 hashes, never plaintext.
+CREATE TABLE IF NOT EXISTS admin_users (
+    admin_id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(60) NOT NULL UNIQUE,
+    password_salt VARBINARY(32) NOT NULL,
+    password_hash VARBINARY(64) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
