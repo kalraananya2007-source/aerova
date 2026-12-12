@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS gate_assignments (
 
 CREATE TABLE IF NOT EXISTS crew_assignments (
     crew_assignment_id INT AUTO_INCREMENT PRIMARY KEY,
-    crew_id INT NOT NULL,
+    crew_id VARCHAR(20) NOT NULL,
     flight_id INT NOT NULL,
     assigned_from DATETIME NOT NULL,
     assigned_until DATETIME NOT NULL,
