@@ -1,12 +1,10 @@
 package com.aerova.ui;
-
-import com.aerova.dao.FlightRepository;
 import com.aerova.gate.GateMenu;
+import com.aerova.gate.GateRepository;
 import com.aerova.model.*;
 import com.aerova.service.*;
 import com.aerova.util.ConsoleInput;
 import com.aerova.util.DatabaseConnection;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -455,55 +453,253 @@ public class AdminDashboard {
         }
     }
 
-    private void processPilotRequest() throws SQLException {
-        System.out.print("Enter Request ID: ");
-        int requestId = Integer.parseInt(scanner.nextLine().trim());
-        System.out.print("Decision (APPROVED / REJECTED): ");
-        String decision = scanner.nextLine().trim().toUpperCase();
-        if (!decision.equals("APPROVED") && !decision.equals("REJECTED")) {
-            System.out.println("Invalid decision. Enter APPROVED or REJECTED.");
-            return;
-        }
-        System.out.print("Admin Remarks: ");
-        String remarks = scanner.nextLine().trim();
+   
+private void processPilotRequest() throws SQLException {
 
-        String updateSql = "UPDATE pilot_requests SET status = ?, admin_remarks = ?, reviewed_at = CURRENT_TIMESTAMP WHERE request_id = ?";
-        String findSql = "SELECT pilot_id, request_type FROM pilot_requests WHERE request_id = ?";
-        String notifSql = "INSERT INTO notifications (user_id, request_id, message, is_read) VALUES (?, ?, ?, FALSE)";
+    System.out.print("Enter Request ID: ");
+    int requestId = Integer.parseInt(scanner.nextLine().trim());
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
-            connection.setAutoCommit(false);
-            try (PreparedStatement updateStmt = connection.prepareStatement(updateSql)) {
-                updateStmt.setString(1, decision);
-                updateStmt.setString(2, remarks);
-                updateStmt.setInt(3, requestId);
-                if (updateStmt.executeUpdate() == 0) {
-                    connection.rollback();
-                    System.out.println("Request #" + requestId + " not found.");
-                    return;
-                }
-            }
-            try (PreparedStatement findStmt = connection.prepareStatement(findSql)) {
-                findStmt.setInt(1, requestId);
-                try (ResultSet rs = findStmt.executeQuery()) {
-                    if (rs.next()) {
-                        int pilotId = rs.getInt("pilot_id");
-                        String reqType = rs.getString("request_type");
-                        String msg = "Your " + reqType + " request (#" + requestId + ") was " + decision
-                                + (remarks.isEmpty() ? "." : ". Remarks: " + remarks);
-                        try (PreparedStatement notifStmt = connection.prepareStatement(notifSql)) {
-                            notifStmt.setInt(1, pilotId);
-                            notifStmt.setInt(2, requestId);
-                            notifStmt.setString(3, msg);
-                            notifStmt.executeUpdate();
-                        }
+    System.out.print("Decision (APPROVED / REJECTED): ");
+    String decision = scanner.nextLine().trim().toUpperCase();
+
+    if (!decision.equals("APPROVED") && !decision.equals("REJECTED")) {
+        System.out.println("Invalid decision.");
+        return;
+    }
+
+    System.out.print("Admin Remarks: ");
+    String remarks = scanner.nextLine().trim();
+
+    String targetGateCode = "";
+
+    if (decision.equals("APPROVED")) {
+        System.out.print("Enter target Gate Code (for Gate Change): ");
+        targetGateCode = scanner.nextLine().trim().toUpperCase();
+    }
+
+    String requestSql =
+        "SELECT pilot_id, flight_id, request_type, status " +
+        "FROM pilot_requests WHERE request_id = ? FOR UPDATE";
+
+    String aircraftSql =
+        "SELECT a.aircraft_size FROM flights f " +
+        "JOIN aircraft a ON f.aircraft_id = a.aircraft_id " +
+        "WHERE f.flight_id = ?";
+
+    String assignmentSql =
+        "SELECT gate_assignment_id, assigned_from, assigned_until " +
+        "FROM gate_assignments " +
+        "WHERE flight_id = ? " +
+        "AND assignment_status IN ('SCHEDULED','ACTIVE') " +
+        "ORDER BY assigned_from LIMIT 1 FOR UPDATE";
+
+    String gateSql =
+        "SELECT gate_id, gate_size, gate_status " +
+        "FROM gates WHERE gate_code = ? FOR UPDATE";
+
+    String conflictSql =
+        "SELECT COUNT(*) FROM gate_assignments " +
+        "WHERE gate_id = ? AND gate_assignment_id <> ? " +
+        "AND assigned_from < ? AND assigned_until > ? " +
+        "AND assignment_status IN ('SCHEDULED','ACTIVE')";
+
+    String changeGateSql =
+        "UPDATE gate_assignments SET gate_id = ? " +
+        "WHERE gate_assignment_id = ?";
+
+    String updateRequestSql =
+        "UPDATE pilot_requests SET status = ?, admin_remarks = ?, " +
+        "reviewed_at = CURRENT_TIMESTAMP " +
+        "WHERE request_id = ? AND status = 'PENDING'";
+
+    String notifSql =
+        "INSERT INTO notifications " +
+        "(user_id, request_id, message, is_read) " +
+        "VALUES (?, ?, ?, FALSE)";
+
+    boolean gateChanged = false;
+
+    try (Connection connection = DatabaseConnection.getConnection()) {
+
+        connection.setAutoCommit(false);
+
+        try {
+
+            int pilotId;
+            int flightId;
+            String requestType;
+
+            // Lock and read request
+            try (PreparedStatement ps = connection.prepareStatement(requestSql)) {
+
+                ps.setInt(1, requestId);
+
+                try (ResultSet rs = ps.executeQuery()) {
+
+                    if (!rs.next()) {
+                        throw new SQLException("Request not found.");
+                    }
+
+                    pilotId = rs.getInt("pilot_id");
+                    flightId = rs.getInt("flight_id");
+                    requestType = rs.getString("request_type");
+
+                    if (!"PENDING".equals(rs.getString("status"))) {
+                        throw new SQLException("Request is not pending.");
                     }
                 }
             }
+
+            // Process approved gate-change request
+            if (decision.equals("APPROVED")
+                    && "GATE_CHANGE".equalsIgnoreCase(requestType)) {
+
+                String aircraftSize;
+
+                try (PreparedStatement ps = connection.prepareStatement(aircraftSql)) {
+
+                    ps.setInt(1, flightId);
+
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Flight or aircraft not found.");
+                        }
+
+                        aircraftSize = rs.getString("aircraft_size");
+                    }
+                }
+
+                int assignmentId;
+                java.sql.Timestamp start;
+                java.sql.Timestamp end;
+
+                try (PreparedStatement ps = connection.prepareStatement(assignmentSql)) {
+
+                    ps.setInt(1, flightId);
+
+                    try (ResultSet rs = ps.executeQuery()) {
+
+                        if (!rs.next()) {
+                            throw new SQLException("No active or scheduled gate assignment found.");
+                        }
+
+                        assignmentId = rs.getInt("gate_assignment_id");
+                        start = rs.getTimestamp("assigned_from");
+                        end = rs.getTimestamp("assigned_until");
+                    }
+                }
+
+                int targetGateId;
+                String gateSize;
+                String gateStatus;
+
+                try (PreparedStatement ps = connection.prepareStatement(gateSql)) {
+
+                    ps.setString(1, targetGateCode);
+
+                    try (ResultSet rs = ps.executeQuery()) {
+
+                        if (!rs.next()) {
+                            throw new SQLException("Target gate not found.");
+                        }
+
+                        targetGateId = rs.getInt("gate_id");
+                        gateSize = rs.getString("gate_size");
+                        gateStatus = rs.getString("gate_status");
+                    }
+                }
+
+                if ("MAINTENANCE".equals(gateStatus)) {
+                    throw new SQLException("Target gate is under maintenance.");
+                }
+
+                boolean compatible =
+                    "SMALL".equals(aircraftSize)
+                    || ("MEDIUM".equals(aircraftSize)
+                        && ("MEDIUM".equals(gateSize) || "LARGE".equals(gateSize)))
+                    || ("LARGE".equals(aircraftSize)
+                        && "LARGE".equals(gateSize));
+
+                if (!compatible) {
+                    throw new SQLException("Target gate is not compatible with aircraft size.");
+                }
+
+                try (PreparedStatement ps = connection.prepareStatement(conflictSql)) {
+
+                    ps.setInt(1, targetGateId);
+                    ps.setInt(2, assignmentId);
+                    ps.setTimestamp(3, end);
+                    ps.setTimestamp(4, start);
+
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next() && rs.getInt(1) > 0) {
+                            throw new SQLException("Target gate has an overlapping booking.");
+                        }
+                    }
+                }
+
+                try (PreparedStatement ps = connection.prepareStatement(changeGateSql)) {
+
+                    ps.setInt(1, targetGateId);
+                    ps.setInt(2, assignmentId);
+
+                    if (ps.executeUpdate() != 1) {
+                        throw new SQLException("Gate assignment update failed.");
+                    }
+                }
+
+                gateChanged = true;
+            }
+
+            // Update request only if it is still pending
+            try (PreparedStatement ps = connection.prepareStatement(updateRequestSql)) {
+
+                ps.setString(1, decision);
+                ps.setString(2, remarks);
+                ps.setInt(3, requestId);
+
+                if (ps.executeUpdate() != 1) {
+                    throw new SQLException("Request status update failed.");
+                }
+            }
+
+            String message = "Your " + requestType +
+                " request (#" + requestId + ") was " + decision +
+                (gateChanged ? ". New gate: " + targetGateCode : "") +
+                (remarks.isEmpty() ? "." : ". Remarks: " + remarks);
+
+            try (PreparedStatement ps = connection.prepareStatement(notifSql)) {
+
+                ps.setInt(1, pilotId);
+                ps.setInt(2, requestId);
+                ps.setString(3, message);
+                ps.executeUpdate();
+            }
+
             connection.commit();
-            System.out.println("Request #" + requestId + " marked as " + decision + " and pilot notified.");
+
+            System.out.println("Request #" + requestId +
+                " marked as " + decision + " and pilot notified.");
+
+            if (gateChanged) {
+                System.out.println("Gate assignment successfully changed to " + targetGateCode);
+
+                try {
+                    new GateRepository().refreshGateStatuses();
+                } catch (SQLException e) {
+                    System.out.println("Warning: Gate statuses could not be refreshed: "
+                        + e.getMessage());
+                }
+            }
+
+        } catch (Exception e) {
+
+            connection.rollback();
+
+            System.out.println("Request processing failed: " + e.getMessage());
         }
     }
+}
 
     private void notIntegrated(String moduleName) {
         System.out.println("\n" + moduleName + " is listed in the admin dashboard,");

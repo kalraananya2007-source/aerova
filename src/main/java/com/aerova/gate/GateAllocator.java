@@ -1,11 +1,10 @@
 package com.aerova.gate;
 
+import com.aerova.model.AircraftSize;
+import com.aerova.model.Flight;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-
-import com.aerova.model.AircraftSize;
-import com.aerova.model.Flight;
 
 public class GateAllocator {
 
