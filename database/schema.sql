@@ -358,3 +358,79 @@ CREATE TABLE IF NOT EXISTS movement_logs (
 -- =========================================
 
 SHOW TABLES;
+
+
+-- Admin credentials are stored as salted PBKDF2 hashes, never plaintext.
+CREATE TABLE IF NOT EXISTS admin_users (
+    admin_id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(60) NOT NULL UNIQUE,
+    password_salt VARBINARY(32) NOT NULL,
+    password_hash VARBINARY(64) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- =========================================
+-- PILOT MODULE TABLES
+-- =========================================
+CREATE TABLE IF NOT EXISTS users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(60) NOT NULL UNIQUE,
+    full_name VARCHAR(120) NOT NULL,
+    role ENUM('PILOT', 'ADMIN') NOT NULL DEFAULT 'PILOT',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS pilot_profiles (
+    user_id INT PRIMARY KEY,
+    license_number VARCHAR(50) NOT NULL UNIQUE,
+    phone VARCHAR(30),
+    email VARCHAR(120),
+    CONSTRAINT fk_pilot_profile_user
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS pilot_flight_assignments (
+    assignment_id INT AUTO_INCREMENT PRIMARY KEY,
+    pilot_id INT NOT NULL,
+    flight_id INT NOT NULL,
+    assignment_status ENUM('ACTIVE', 'COMPLETED', 'CANCELLED') NOT NULL DEFAULT 'ACTIVE',
+    assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_pfa_pilot
+        FOREIGN KEY (pilot_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_pfa_flight
+        FOREIGN KEY (flight_id) REFERENCES flights(flight_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS pilot_requests (
+    request_id INT AUTO_INCREMENT PRIMARY KEY,
+    pilot_id INT NOT NULL,
+    flight_id INT NOT NULL,
+    request_type VARCHAR(80) NOT NULL,
+    description TEXT,
+    requested_change VARCHAR(255),
+    priority VARCHAR(30) NOT NULL DEFAULT 'NORMAL',
+    status ENUM('PENDING', 'APPROVED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+    admin_remarks TEXT,
+    reviewed_at TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_pr_pilot
+        FOREIGN KEY (pilot_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_pr_flight
+        FOREIGN KEY (flight_id) REFERENCES flights(flight_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    notification_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    request_id INT NULL,
+    message TEXT NOT NULL,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_notif_user
+        FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_notif_request
+        FOREIGN KEY (request_id) REFERENCES pilot_requests(request_id) ON DELETE SET NULL
+);
