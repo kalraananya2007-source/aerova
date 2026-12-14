@@ -1,5 +1,6 @@
 
 package com.aerova.ui;
+
 import com.aerova.pilot.PilotFlightSummary;
 import com.aerova.pilot.PilotNotification;
 import com.aerova.pilot.PilotProfile;
@@ -22,8 +23,9 @@ public class PilotMenu {
     private final PilotService pilotService;
     private final PilotRequestService requestService;
     private final Scanner scanner;
+
     private final NotificationService notificationService =
-        new NotificationService();
+            new NotificationService();
 
     public PilotMenu(int authenticatedPilotId) {
         this(authenticatedPilotId, new PilotService(),
@@ -153,9 +155,10 @@ public class PilotMenu {
         }
     }
 
+    // Only Gate Change requests are supported.
     private void submitRequest() throws SQLException {
 
-        System.out.println("\n========== SUBMIT REQUEST ==========");
+        System.out.println("\n========== SUBMIT GATE CHANGE REQUEST ==========");
 
         List<PilotFlightSummary> flights =
                 pilotService.getMyAssignedFlights(authenticatedPilotId);
@@ -183,36 +186,11 @@ public class PilotMenu {
             return;
         }
 
-        System.out.println("\nRequest Types:");
-        System.out.println("1. Runway Change");
-        System.out.println("2. Gate Change");
-        System.out.println("3. Flight Reschedule");
-        System.out.println("4. Aircraft Change");
-        System.out.println("5. Taxiway Route Change");
-        System.out.println("6. Ground Service");
-        System.out.println("7. Emergency / Operational Issue");
-        System.out.println("8. Other");
+        String requestType = "GATE_CHANGE";
 
-        System.out.print("Select request type: ");
+        System.out.println("\nRequest Type: GATE CHANGE");
 
-        String requestType;
-
-        switch (scanner.nextLine().trim()) {
-            case "1" -> requestType = "RUNWAY_CHANGE";
-            case "2" -> requestType = "GATE_CHANGE";
-            case "3" -> requestType = "FLIGHT_RESCHEDULE";
-            case "4" -> requestType = "AIRCRAFT_CHANGE";
-            case "5" -> requestType = "TAXIWAY_ROUTE_CHANGE";
-            case "6" -> requestType = "GROUND_SERVICE";
-            case "7" -> requestType = "EMERGENCY_OPERATIONAL_ISSUE";
-            case "8" -> requestType = "OTHER";
-            default -> {
-                System.out.println("Invalid request type.");
-                return;
-            }
-        }
-
-        System.out.print("Enter request description/reason: ");
+        System.out.print("Enter reason for Gate Change: ");
         String description = scanner.nextLine().trim();
 
         if (description.isBlank()) {
@@ -220,8 +198,13 @@ public class PilotMenu {
             return;
         }
 
-        System.out.print("Enter requested change: ");
-        String requestedChange = scanner.nextLine().trim();
+        System.out.print("Enter requested Gate Code: ");
+        String requestedChange = scanner.nextLine().trim().toUpperCase();
+
+        if (requestedChange.isBlank()) {
+            System.out.println("Requested Gate Code cannot be empty.");
+            return;
+        }
 
         System.out.println("\nSelect Priority:");
         System.out.println("1. NORMAL");
@@ -249,8 +232,10 @@ public class PilotMenu {
                 priority
         );
 
-        System.out.println("\nRequest submitted successfully!");
+        System.out.println("\nGate Change Request submitted successfully!");
         System.out.println("Request ID : " + requestId);
+        System.out.println("Request Type: " + requestType);
+        System.out.println("Requested Gate: " + requestedChange);
         System.out.println("Status     : PENDING");
         System.out.println("Priority   : " + priority);
     }
@@ -296,46 +281,48 @@ public class PilotMenu {
                     : request.getReviewedAt().format(DATE_FORMAT)));
         }
     }
-private void showNotifications() throws SQLException {
 
-    System.out.println("\n========== MY NOTIFICATIONS ==========");
+    private void showNotifications() throws SQLException {
 
-    List<PilotNotification> notifications =
-            notificationService.getMyNotifications(authenticatedPilotId);
+        System.out.println("\n========== MY NOTIFICATIONS ==========");
 
-    if (notifications.isEmpty()) {
-        System.out.println("You have no notifications.");
-        return;
-    }
+        List<PilotNotification> notifications =
+                notificationService.getMyNotifications(authenticatedPilotId);
 
-    for (PilotNotification notification : notifications) {
+        if (notifications.isEmpty()) {
+            System.out.println("You have no notifications.");
+            return;
+        }
+
+        for (PilotNotification notification : notifications) {
+
+            System.out.println("--------------------------------------");
+
+            System.out.println("Notification ID : "
+                    + notification.getNotificationId());
+
+            System.out.println("Message         : "
+                    + notification.getMessage());
+
+            System.out.println("Status          : "
+                    + (notification.isRead() ? "READ" : "UNREAD"));
+
+            System.out.println("Created At      : "
+                    + (notification.getCreatedAt() == null
+                    ? "N/A"
+                    : notification.getCreatedAt().format(DATE_FORMAT)));
+
+            if (!notification.isRead()) {
+                notificationService.markAsRead(
+                        notification.getNotificationId(),
+                        authenticatedPilotId
+                );
+            }
+        }
 
         System.out.println("--------------------------------------");
-
-        System.out.println("Notification ID : "
-                + notification.getNotificationId());
-
-        System.out.println("Message         : "
-                + notification.getMessage());
-
-        System.out.println("Status          : "
-                + (notification.isRead() ? "READ" : "UNREAD"));
-
-        System.out.println("Created At      : "
-                + (notification.getCreatedAt() == null
-                ? "N/A"
-                : notification.getCreatedAt().format(DATE_FORMAT)));
-
-        if (!notification.isRead()) {
-            notificationService.markAsRead(
-                    notification.getNotificationId(),
-                    authenticatedPilotId
-            );
-        }
     }
 
-    System.out.println("--------------------------------------");
-}
     private String valueOrNA(String value) {
 
         return value == null || value.isBlank()

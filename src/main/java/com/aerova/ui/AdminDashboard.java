@@ -454,6 +454,7 @@ public class AdminDashboard {
     }
 
    
+
 private void processPilotRequest() throws SQLException {
 
     System.out.print("Enter Request ID: ");
@@ -471,11 +472,6 @@ private void processPilotRequest() throws SQLException {
     String remarks = scanner.nextLine().trim();
 
     String targetGateCode = "";
-
-    if (decision.equals("APPROVED")) {
-        System.out.print("Enter target Gate Code (for Gate Change): ");
-        targetGateCode = scanner.nextLine().trim().toUpperCase();
-    }
 
     String requestSql =
         "SELECT pilot_id, flight_id, request_type, status " +
@@ -512,6 +508,7 @@ private void processPilotRequest() throws SQLException {
         "reviewed_at = CURRENT_TIMESTAMP " +
         "WHERE request_id = ? AND status = 'PENDING'";
 
+    // Existing notification code is preserved.
     String notifSql =
         "INSERT INTO notifications " +
         "(user_id, request_id, message, is_read) " +
@@ -529,8 +526,9 @@ private void processPilotRequest() throws SQLException {
             int flightId;
             String requestType;
 
-            // Lock and read request
-            try (PreparedStatement ps = connection.prepareStatement(requestSql)) {
+            // Read and lock the selected request.
+            try (PreparedStatement ps =
+                    connection.prepareStatement(requestSql)) {
 
                 ps.setInt(1, requestId);
 
@@ -550,19 +548,30 @@ private void processPilotRequest() throws SQLException {
                 }
             }
 
-            // Process approved gate-change request
+            // Only an approved Gate Change needs a target Gate Code.
             if (decision.equals("APPROVED")
                     && "GATE_CHANGE".equalsIgnoreCase(requestType)) {
 
+                System.out.print("Enter target Gate Code: ");
+                targetGateCode =
+                        scanner.nextLine().trim().toUpperCase();
+
+                if (targetGateCode.isBlank()) {
+                    throw new SQLException("Target Gate Code is required.");
+                }
+
                 String aircraftSize;
 
-                try (PreparedStatement ps = connection.prepareStatement(aircraftSql)) {
+                try (PreparedStatement ps =
+                        connection.prepareStatement(aircraftSql)) {
 
                     ps.setInt(1, flightId);
 
                     try (ResultSet rs = ps.executeQuery()) {
+
                         if (!rs.next()) {
-                            throw new SQLException("Flight or aircraft not found.");
+                            throw new SQLException(
+                                    "Flight or aircraft not found.");
                         }
 
                         aircraftSize = rs.getString("aircraft_size");
@@ -573,17 +582,21 @@ private void processPilotRequest() throws SQLException {
                 java.sql.Timestamp start;
                 java.sql.Timestamp end;
 
-                try (PreparedStatement ps = connection.prepareStatement(assignmentSql)) {
+                try (PreparedStatement ps =
+                        connection.prepareStatement(assignmentSql)) {
 
                     ps.setInt(1, flightId);
 
                     try (ResultSet rs = ps.executeQuery()) {
 
                         if (!rs.next()) {
-                            throw new SQLException("No active or scheduled gate assignment found.");
+                            throw new SQLException(
+                                    "No active or scheduled gate assignment found.");
                         }
 
-                        assignmentId = rs.getInt("gate_assignment_id");
+                        assignmentId =
+                                rs.getInt("gate_assignment_id");
+
                         start = rs.getTimestamp("assigned_from");
                         end = rs.getTimestamp("assigned_until");
                     }
@@ -593,7 +606,8 @@ private void processPilotRequest() throws SQLException {
                 String gateSize;
                 String gateStatus;
 
-                try (PreparedStatement ps = connection.prepareStatement(gateSql)) {
+                try (PreparedStatement ps =
+                        connection.prepareStatement(gateSql)) {
 
                     ps.setString(1, targetGateCode);
 
@@ -610,21 +624,25 @@ private void processPilotRequest() throws SQLException {
                 }
 
                 if ("MAINTENANCE".equals(gateStatus)) {
-                    throw new SQLException("Target gate is under maintenance.");
+                    throw new SQLException(
+                            "Target gate is under maintenance.");
                 }
 
                 boolean compatible =
-                    "SMALL".equals(aircraftSize)
-                    || ("MEDIUM".equals(aircraftSize)
-                        && ("MEDIUM".equals(gateSize) || "LARGE".equals(gateSize)))
-                    || ("LARGE".equals(aircraftSize)
-                        && "LARGE".equals(gateSize));
+                        "SMALL".equals(aircraftSize)
+                        || ("MEDIUM".equals(aircraftSize)
+                            && ("MEDIUM".equals(gateSize)
+                                || "LARGE".equals(gateSize)))
+                        || ("LARGE".equals(aircraftSize)
+                            && "LARGE".equals(gateSize));
 
                 if (!compatible) {
-                    throw new SQLException("Target gate is not compatible with aircraft size.");
+                    throw new SQLException(
+                            "Target gate is not compatible with aircraft size.");
                 }
 
-                try (PreparedStatement ps = connection.prepareStatement(conflictSql)) {
+                try (PreparedStatement ps =
+                        connection.prepareStatement(conflictSql)) {
 
                     ps.setInt(1, targetGateId);
                     ps.setInt(2, assignmentId);
@@ -632,43 +650,52 @@ private void processPilotRequest() throws SQLException {
                     ps.setTimestamp(4, start);
 
                     try (ResultSet rs = ps.executeQuery()) {
+
                         if (rs.next() && rs.getInt(1) > 0) {
-                            throw new SQLException("Target gate has an overlapping booking.");
+                            throw new SQLException(
+                                    "Target gate has an overlapping booking.");
                         }
                     }
                 }
 
-                try (PreparedStatement ps = connection.prepareStatement(changeGateSql)) {
+                // Update the actual gate assignment.
+                try (PreparedStatement ps =
+                        connection.prepareStatement(changeGateSql)) {
 
                     ps.setInt(1, targetGateId);
                     ps.setInt(2, assignmentId);
 
                     if (ps.executeUpdate() != 1) {
-                        throw new SQLException("Gate assignment update failed.");
+                        throw new SQLException(
+                                "Gate assignment update failed.");
                     }
                 }
 
                 gateChanged = true;
             }
 
-            // Update request only if it is still pending
-            try (PreparedStatement ps = connection.prepareStatement(updateRequestSql)) {
+            // Update request status.
+            try (PreparedStatement ps =
+                    connection.prepareStatement(updateRequestSql)) {
 
                 ps.setString(1, decision);
                 ps.setString(2, remarks);
                 ps.setInt(3, requestId);
 
                 if (ps.executeUpdate() != 1) {
-                    throw new SQLException("Request status update failed.");
+                    throw new SQLException(
+                            "Request status update failed.");
                 }
             }
 
+            // Existing notification logic is preserved.
             String message = "Your " + requestType +
-                " request (#" + requestId + ") was " + decision +
-                (gateChanged ? ". New gate: " + targetGateCode : "") +
-                (remarks.isEmpty() ? "." : ". Remarks: " + remarks);
+                    " request (#" + requestId + ") was " + decision +
+                    (gateChanged ? ". New gate: " + targetGateCode : "") +
+                    (remarks.isEmpty() ? "." : ". Remarks: " + remarks);
 
-            try (PreparedStatement ps = connection.prepareStatement(notifSql)) {
+            try (PreparedStatement ps =
+                    connection.prepareStatement(notifSql)) {
 
                 ps.setInt(1, pilotId);
                 ps.setInt(2, requestId);
@@ -679,16 +706,20 @@ private void processPilotRequest() throws SQLException {
             connection.commit();
 
             System.out.println("Request #" + requestId +
-                " marked as " + decision + " and pilot notified.");
+                    " marked as " + decision + " and pilot notified.");
 
             if (gateChanged) {
-                System.out.println("Gate assignment successfully changed to " + targetGateCode);
+
+                System.out.println(
+                        "Gate assignment successfully changed to "
+                                + targetGateCode);
 
                 try {
                     new GateRepository().refreshGateStatuses();
                 } catch (SQLException e) {
-                    System.out.println("Warning: Gate statuses could not be refreshed: "
-                        + e.getMessage());
+                    System.out.println(
+                            "Warning: Gate statuses could not be refreshed: "
+                                    + e.getMessage());
                 }
             }
 
@@ -696,10 +727,12 @@ private void processPilotRequest() throws SQLException {
 
             connection.rollback();
 
-            System.out.println("Request processing failed: " + e.getMessage());
+            System.out.println(
+                    "Request processing failed: " + e.getMessage());
         }
     }
 }
+
 
     private void notIntegrated(String moduleName) {
         System.out.println("\n" + moduleName + " is listed in the admin dashboard,");
